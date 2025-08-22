@@ -359,7 +359,7 @@ impl Program {
 
     /// If something is returned, it is guaranteed to have file and line number
     /// set.
-    pub fn get_location(&self, address: u64) -> Option<Location> {
+    pub fn get_location(&self, address: u64) -> Option<Location<'_>> {
         match self.context.find_location(address) {
             Ok(l) => match l {
                 Some(l) => {

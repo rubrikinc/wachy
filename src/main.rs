@@ -13,7 +13,7 @@ use error::Error;
 use flexi_logger::{opt_format, FileSpec, Logger, LoggerHandle};
 use std::env;
 use std::fmt::Write;
-use std::panic::PanicInfo;
+use std::panic::PanicHookInfo;
 use std::sync::Mutex;
 
 const VERSION: &'static str = env!("CARGO_PKG_VERSION");
@@ -85,7 +85,7 @@ fn main() {
     // displayed will not show proper output. To properly display panics, we
     // save them with a hook, drop the cursive object and then print them
     // afterwards.
-    std::panic::set_hook(Box::new(|info: &PanicInfo| {
+    std::panic::set_hook(Box::new(|info: &PanicHookInfo| {
         let mut msg = String::new();
         let _ = writeln!(msg, "Panic! [v{}]", VERSION);
         let display = info.to_string();

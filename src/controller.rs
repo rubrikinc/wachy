@@ -1144,12 +1144,12 @@ impl KeyHandler {
 }
 
 impl search::Label for CallInstruction {
-    fn label(&self) -> Cow<str> {
+    fn label(&self) -> Cow<'_, str> {
         Cow::Owned(self.to_string())
     }
 }
 impl search::Label for program::SymbolInfo {
-    fn label(&self) -> Cow<str> {
+    fn label(&self) -> Cow<'_, str> {
         Cow::Borrowed(self.as_ref())
     }
 }
