@@ -141,11 +141,11 @@ impl Drop for Searcher {
 }
 
 pub trait Label {
-    fn label(&self) -> Cow<str>;
+    fn label(&self) -> Cow<'_, str>;
 }
 
 impl Label for &str {
-    fn label(&self) -> Cow<str> {
+    fn label(&self) -> Cow<'_, str> {
         Cow::Borrowed(self)
     }
 }
