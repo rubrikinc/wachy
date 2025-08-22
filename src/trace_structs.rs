@@ -356,7 +356,7 @@ impl TraceStack {
         *frame_filter = Some(filter);
         // Run bpftrace in dry run mode to ensure filter compiles
         let output = bpftrace_cmd()
-            .args(&["-d", "-e", &self.get_bpftrace_expr_locked(&guard).0])
+            .args(&["--dry-run", "-e", &self.get_bpftrace_expr_locked(&guard).0])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()
