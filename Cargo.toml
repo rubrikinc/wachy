@@ -27,7 +27,7 @@ object = "0.27.1"
 serde = { version = "1.0.130", features = ["derive"] }
 serde_json = "1.0.70"
 unwrap = "1.2.1"
-zydis = "3.1.2"
+zydis = "4.0.0"
 
 [profile.release]
 # Helps reduce binary size

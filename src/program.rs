@@ -12,12 +12,12 @@ use std::fmt;
 use std::io::ErrorKind;
 use std::io::Read;
 use std::sync::Arc;
-use zydis::ffi::Decoder;
-use zydis::formatter::{Formatter, OutputBuffer};
-use zydis::{
-    enums::generated::{AddressWidth, FormatterStyle, MachineMode, Mnemonic},
-    DecodedInstruction,
-};
+use zydis::AllOperands;
+use zydis::Decoder;
+use zydis::Instruction;
+use zydis::StackWidth;
+use zydis::{Formatter, OutputBuffer};
+use zydis::{FormatterStyle, MachineMode, Mnemonic};
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash)]
 /// Name corresponding to a function symbol that exists in the program
@@ -253,7 +253,7 @@ impl Program {
                     {
                         assert!(instruction.operand_count > 0);
                         let jump_address = instruction
-                            .calc_absolute_address(ip, &instruction.operands[0])
+                            .calc_absolute_address(ip, &instruction.operands()[0])
                             .unwrap();
                         if should_log_verbose() {
                             log::trace!("PLT {:#x?} -> GOT {:#x?}", ip, jump_address);
@@ -441,7 +441,7 @@ impl Program {
 
 pub fn create_decoder() -> Decoder {
     // TODO make platform independent
-    Decoder::new(MachineMode::LONG_64, AddressWidth::_64).unwrap()
+    Decoder::new(MachineMode::LONG_64, StackWidth::_64).unwrap()
 }
 
 pub fn get_instructions_with_mnemonic<'a, 'b>(
@@ -451,29 +451,28 @@ pub fn get_instructions_with_mnemonic<'a, 'b>(
     mnemonic: Mnemonic,
 ) -> CallIterator<'a, 'b> {
     CallIterator {
-        it: decoder.instruction_iterator(code, start_address),
+        it: decoder.decode_all(code, start_address),
         mnemonic,
     }
 }
 
 pub struct CallIterator<'a, 'b> {
-    it: zydis::InstructionIterator<'a, 'b>,
+    it: zydis::InstructionIter<'a, 'b, AllOperands>,
     mnemonic: Mnemonic,
 }
 
 impl Iterator for CallIterator<'_, '_> {
-    type Item = (DecodedInstruction, u64);
+    type Item = (Instruction<AllOperands>, u64);
 
-    fn next(&mut self) -> Option<(DecodedInstruction, u64)> {
-        while let Some((instruction, ip)) = self.it.next() {
+    fn next(&mut self) -> Option<(Instruction<AllOperands>, u64)> {
+        while let Some(Ok((ip, _buf, instruction))) = self.it.next() {
             if instruction.mnemonic == self.mnemonic {
                 if log::log_enabled!(log::Level::Trace) {
-                    let formatter = Formatter::new(FormatterStyle::INTEL)
-                        .expect("Could not create zydis Formatter");
+                    let formatter = Formatter::new(FormatterStyle::INTEL);
                     let mut buffer = [0u8; 200];
                     let mut buffer = OutputBuffer::new(&mut buffer[..]);
                     formatter
-                        .format_instruction(&instruction, &mut buffer, Some(ip), None)
+                        .format_ex(Some(ip), &instruction, &mut buffer, None)
                         .unwrap();
                     log::trace!("{} 0x{:016X} {}", instruction.operand_count, ip, buffer);
                 }

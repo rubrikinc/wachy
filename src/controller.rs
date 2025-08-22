@@ -19,7 +19,7 @@ use std::convert::TryFrom;
 use std::io::BufRead;
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
-use zydis::enums::generated::{Mnemonic, Register};
+use zydis::{Mnemonic, Register};
 
 pub struct Controller {
     program: Program,
@@ -397,12 +397,24 @@ impl Controller {
         {
             let relative_ip = u32::try_from(ip - start_address).unwrap();
             assert!(instruction.operand_count > 0);
-            let operand = &instruction.operands[0];
-            let call_instruction = match operand.reg {
-                Register::NONE => match operand.mem.base {
+            let operand = &instruction.operands()[0];
+            let call_instruction = match &operand.kind {
+                zydis::ffi::DecodedOperandKind::Unused => {
+                    CallInstruction::unknown(relative_ip, instruction.length)
+                }
+                zydis::ffi::DecodedOperandKind::Reg(register) => {
+                    // TODO convert register string to bpftrace register
+                    CallInstruction::register(
+                        relative_ip,
+                        instruction.length,
+                        register.static_string().unwrap().to_string(),
+                        None,
+                    )
+                }
+                zydis::ffi::DecodedOperandKind::Mem(memory_info) => match memory_info.base {
                     Register::NONE => {
                         let call_address = instruction
-                            .calc_absolute_address(ip, &instruction.operands[0])
+                            .calc_absolute_address(ip, &instruction.operands()[0])
                             .unwrap();
                         match program.get_function_for_address(call_address) {
                             Some(function) => {
@@ -426,18 +438,16 @@ impl Controller {
                     r => CallInstruction::register(
                         relative_ip,
                         instruction.length,
-                        r.get_string().unwrap().to_string(),
-                        Some(operand.mem.disp.displacement),
+                        r.static_string().unwrap().to_string(),
+                        Some(memory_info.disp.displacement),
                     ),
                 },
-                r => {
-                    // TODO convert register string to bpftrace register
-                    CallInstruction::register(
-                        relative_ip,
-                        instruction.length,
-                        r.get_string().unwrap().to_string(),
-                        None,
-                    )
+                // TODO: This should probably be handled?
+                zydis::ffi::DecodedOperandKind::Ptr(_pointer_info) => {
+                    CallInstruction::unknown(relative_ip, instruction.length)
+                }
+                zydis::ffi::DecodedOperandKind::Imm(_immediate_info) => {
+                    CallInstruction::unknown(relative_ip, instruction.length)
                 }
             };
             let location = program.get_location(ip).unwrap();
